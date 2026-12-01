@@ -1,8 +1,16 @@
 'use strict';
 
+
 const CONFIG = {
   whatsapp: '5581983303373',
-  mensagem: 'Olá, vim pelo site da Alpha Nutri.'
+  mensagem: 'Olá, vim pelo site da Alpha Nutri.',
+  // Produtos do "Monte seu kit" e dos cartões de destaque. Preço em número (49.90).
+  // Para incluir um produto, copie uma linha e use um id novo (sem espaços).
+  produtos: {
+    vitd:  { nome: 'Vitamina D',          preco: 49.90,  cat: 'Vitaminas',    img: 'img/vitamina D.jpeg' },
+    whey:  { nome: 'Whey Protein',        preco: 129.90, cat: 'Proteínas',    img: 'img/whey protein.jpeg' },
+    termo: { nome: 'Termogênico Natural', preco: 89.90,  cat: 'Termogênicos', img: 'img/termogenico.jpeg' }
+  }
 };
 
 const $ = (s, c = document) => c.querySelector(s);
@@ -257,6 +265,71 @@ const goContact = msg => {
   [peso, alt, obj, tr].forEach(el => el.addEventListener('input', update));
   cta.addEventListener('click', () => goContact(msg));
   update();
+})();
+
+
+// Tela de abertura: sai sozinha, por clique ou com Esc/Enter
+(function splash() {
+  const root = document.documentElement, s = $('#splash');
+  if (!s || !root.classList.contains('has-splash')) return;
+  let done = false;
+  const end = () => {
+    if (done) return; done = true;
+    root.classList.add('splash-out');
+    s.classList.add('out');
+    try { localStorage.setItem('alphanutri_visited', '1'); } catch (e) {}
+    setTimeout(() => { root.classList.remove('has-splash', 'splash-out'); s.remove(); }, 950);
+  };
+  setTimeout(end, 2000);
+  s.addEventListener('click', end);
+  addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Enter') end(); });
+})();
+
+// Monte seu kit
+(function kit() {
+  const tiles = $('#kit-tiles');
+  if (!tiles) return;
+  const P = CONFIG.produtos, ids = Object.keys(P), MAX = 10;
+  const qty = Object.fromEntries(ids.map(i => [i, 0]));
+  const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const list = $('#kit-list'), empty = $('#kit-empty'), total = $('#kit-total'), send = $('#kit-send');
+
+  $$('.price[data-p]').forEach(el => { const p = P[el.dataset.p]; if (p) el.textContent = brl(p.preco); });
+  tiles.innerHTML = ids.map(i => `<article class="kit-tile" data-id="${i}">
+    <div class="media"><img src="${encodeURI(P[i].img)}" alt="${P[i].nome}" width="400" height="170" loading="lazy"><span class="chip">${P[i].cat}</span></div>
+    <div class="body"><h3>${P[i].nome}</h3><span class="price">${brl(P[i].preco)}</span>
+    <div class="stepper" role="group" aria-label="Quantidade de ${P[i].nome}">
+      <button type="button" data-d="-1" aria-label="Diminuir ${P[i].nome}">-</button><output>0</output><button type="button" data-d="1" aria-label="Aumentar ${P[i].nome}">+</button>
+    </div></div></article>`).join('');
+
+  const render = () => {
+    const sel = ids.filter(i => qty[i] > 0);
+    const sum = sel.reduce((s, i) => s + qty[i] * P[i].preco, 0);
+    $$('.kit-tile', tiles).forEach(t => { t.classList.toggle('on', qty[t.dataset.id] > 0); $('output', t).textContent = qty[t.dataset.id]; });
+    empty.hidden = sel.length > 0;
+    list.innerHTML = sel.map(i => `<li><span>${qty[i]}x ${P[i].nome}</span><b>${brl(qty[i] * P[i].preco)}</b></li>`).join('');
+    total.textContent = brl(sum);
+    send.setAttribute('aria-disabled', String(!sel.length));
+    if (sel.length && /^\d{12,13}$/.test(CONFIG.whatsapp)) {
+      const linhas = sel.map(i => `- ${qty[i]}x ${P[i].nome}: ${brl(qty[i] * P[i].preco)}`).join('\n');
+      const msg = `Olá, vim pelo site da Alpha Nutri e quero montar este kit:\n${linhas}\nTotal: ${brl(sum)}\nPode confirmar a disponibilidade e a forma de pagamento?`;
+      send.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+      send.target = '_blank'; send.rel = 'noopener noreferrer';
+    } else { send.href = '#kit'; send.removeAttribute('target'); send.removeAttribute('rel'); }
+  };
+  const change = (id, d) => {
+    if (!(id in qty)) return;
+    qty[id] = Math.min(MAX, Math.max(0, qty[id] + d));
+    render();
+    total.classList.remove('bump'); void total.offsetWidth; total.classList.add('bump');
+  };
+  tiles.addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]');
+    if (b) change(b.closest('.kit-tile').dataset.id, +b.dataset.d);
+  });
+  document.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (a) change(a.dataset.add, 1); });
+  $('#kit-clear').addEventListener('click', () => { ids.forEach(i => qty[i] = 0); render(); });
+  render();
 })();
 
 $('#year').textContent = new Date().getFullYear();
