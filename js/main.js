@@ -1,8 +1,23 @@
 'use strict';
+
+const CONFIG = {
+  whatsapp: '5581983303373',
+  mensagem: 'Olá, vim pelo site da Alpha Nutri.'
+};
+
 const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+// Botão de WhatsApp (número vem do CONFIG; valida o formato antes de usar)
+(function whatsapp() {
+  const a = $('.wa');
+  if (!a || !/^\d{12,13}$/.test(CONFIG.whatsapp)) return;
+  a.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.mensagem)}`;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+})();
 
 // Cabeçalho + barra de progresso + parallax do hero (um único listener)
 (function scroll() {
@@ -33,7 +48,7 @@ const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   btn.addEventListener('click', () => {
     const t = root.dataset.theme === 'light' ? 'dark' : 'light';
     apply(t);
-    try { localStorage.setItem('alphanutri_theme', t); } catch (e) { }
+    try { localStorage.setItem('alphanutri_theme', t); } catch (e) {}
   });
 })();
 
@@ -109,10 +124,13 @@ const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 (function form() {
   const f = $('#contact-form'), status = $('#form-status');
   const btn = $('button[type="submit"]', f);
+  let last = 0;
   f.addEventListener('submit', async e => {
     e.preventDefault();
+    if ($('#website', f).value) { status.textContent = 'Mensagem enviada. Retornaremos em até 24 horas.'; return; } // robô
+    if (Date.now() - last < 30000) { status.classList.add('bad'); status.textContent = 'Aguarde alguns segundos para enviar outra mensagem.'; return; }
     let ok = true;
-    $$('input,textarea', f).forEach(i => {
+    $$('input:not(#website),textarea', f).forEach(i => {
       const bad = !i.value.trim() || (i.type === 'email' && !i.checkValidity());
       i.classList.toggle('err', bad);
       i.setAttribute('aria-invalid', bad);
@@ -125,6 +143,7 @@ const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
       // Substitua por fetch() para o seu endpoint de e-mail/backend
       await new Promise(r => setTimeout(r, 900));
       status.textContent = 'Mensagem enviada. Retornaremos em até 24 horas.';
+      last = Date.now();
       f.reset();
     } catch {
       status.classList.add('bad');
@@ -145,31 +164,23 @@ const goContact = msg => {
 // Quiz de objetivo
 (function quiz() {
   const Q = [
-    {
-      q: 'Qual é o seu principal objetivo?', o: [
-        { t: 'Ganhar massa muscular', s: { whey: 3 } },
-        { t: 'Emagrecer com saúde', s: { termo: 2, whey: 1 } },
-        { t: 'Ter mais energia e disposição', s: { termo: 2, vitd: 1 } },
-        { t: 'Cuidar da saúde em geral', s: { vitd: 2 } }]
-    },
-    {
-      q: 'Quantas vezes por semana você treina?', o: [
-        { t: 'Até 1 vez', s: { vitd: 1 } },
-        { t: '2 a 3 vezes', s: { whey: 1 } },
-        { t: '4 vezes ou mais', s: { whey: 2, termo: 1 } }]
-    },
-    {
-      q: 'Como está a sua alimentação?', o: [
-        { t: 'Tenho dificuldade de atingir minha meta de proteína', s: { whey: 2 } },
-        { t: 'Pulo refeições com frequência', s: { termo: 1, vitd: 1 } },
-        { t: 'Como bem e em horários regulares', s: {} }]
-    },
-    {
-      q: 'Quanto tempo você passa ao sol?', o: [
-        { t: 'Pouco, fico a maior parte do dia em ambientes fechados', s: { vitd: 2 } },
-        { t: 'Algumas vezes por semana', s: { vitd: 1 } },
-        { t: 'Bastante, quase todo dia', s: {} }]
-    }
+    { q: 'Qual é o seu principal objetivo?', o: [
+      { t: 'Ganhar massa muscular', s: { whey: 3 } },
+      { t: 'Emagrecer com saúde', s: { termo: 2, whey: 1 } },
+      { t: 'Ter mais energia e disposição', s: { termo: 2, vitd: 1 } },
+      { t: 'Cuidar da saúde em geral', s: { vitd: 2 } } ] },
+    { q: 'Quantas vezes por semana você treina?', o: [
+      { t: 'Até 1 vez', s: { vitd: 1 } },
+      { t: '2 a 3 vezes', s: { whey: 1 } },
+      { t: '4 vezes ou mais', s: { whey: 2, termo: 1 } } ] },
+    { q: 'Como está a sua alimentação?', o: [
+      { t: 'Tenho dificuldade de atingir minha meta de proteína', s: { whey: 2 } },
+      { t: 'Pulo refeições com frequência', s: { termo: 1, vitd: 1 } },
+      { t: 'Como bem e em horários regulares', s: {} } ] },
+    { q: 'Quanto tempo você passa ao sol?', o: [
+      { t: 'Pouco, fico a maior parte do dia em ambientes fechados', s: { vitd: 2 } },
+      { t: 'Algumas vezes por semana', s: { vitd: 1 } },
+      { t: 'Bastante, quase todo dia', s: {} } ] }
   ];
   const P = {
     whey: ['Whey Protein', 'Ajuda a completar a meta diária de proteína e a recuperação depois do treino.'],
